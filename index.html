@@ -79,6 +79,23 @@ details input{margin-top:6px}
 .chipb.on{background:var(--ink);color:var(--bg)}
 .panel{background:var(--bg);border-radius:16px;padding:12px;margin-top:10px}
 .panel .acts .btn{flex:1;padding:10px}
+.donut{display:flex;align-items:center;gap:14px}
+.donut svg{width:150px;flex:none}
+.dt1{fill:var(--mute);font-size:2.8px}.dt2{fill:var(--ink);font-size:4.4px;font-weight:700}
+.legend{flex:1;min-width:0}
+.lg{display:flex;align-items:center;gap:8px;font-size:14px;padding:3px 0}.lg .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb{margin-bottom:14px}.rb:last-child{margin-bottom:0}
+.rt{display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px}
+.dv{position:relative;height:10px;background:var(--chip);border-radius:999px}
+.dv::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mute);opacity:.5}
+.dv i{position:absolute;top:0;bottom:0;border-radius:999px}
+.tile{border-top:1px solid var(--line);padding:14px 0}.tile:first-of-type{border-top:0;padding-top:0}
+.th{display:flex;align-items:center;gap:8px}.th b{flex:1;font-size:17px}.tv{font-weight:700;font-variant-numeric:tabular-nums}
+.tm{margin:6px 0 10px;color:var(--mute);font-size:14px}.tm .pill{margin-left:0}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tg div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:14px;font-variant-numeric:tabular-nums}
+.tg small{display:block;color:var(--mute);font-size:12px}
+.bk{display:flex;gap:8px;margin:10px 0}.bk .btn{flex:1;padding:10px}
 </style>
 </head>
 <body>
@@ -121,6 +138,13 @@ details input{margin-top:6px}
   <summary>Otomatik fiyat bağlantısı</summary>
   Boş bırakırsan sayfa, kendi sunucundaki /api/fiyat adresini dener. Bu adres yalnızca sayfayı Vercel’e yüklediğinde çalışır; aksi halde güncel fiyatı her başlığın yanından elle yazabilirsin.
   <input id="src" type="url" placeholder="https://benim-sunucum.vercel.app/api/fiyat">
+</details>
+<details>
+  <summary>Yedekle / geri yükle</summary>
+  Verilerin bu telefonun tarayıcısında saklanır. Yedek dosyasını indirip güvenli bir yere koy; gerekirse buradan geri yüklersin.
+  <div class="bk"><button class="btn soft" id="bkExp" type="button">Yedeği indir</button><button class="btn soft" id="bkImp" type="button">Yedekten yükle</button></div>
+  <input id="bkFile" type="file" accept=".json,application/json" hidden>
+  <div id="bkAsk" hidden><p id="bkInfo"></p><div class="bk"><button class="btn" id="bkGo" type="button">Bu yedeği yükle</button><button class="btn soft" id="bkNo" type="button">Vazgeç</button></div></div>
 </details>
 </div>
 <div id="v-pf" hidden></div>
@@ -195,37 +219,52 @@ details input{margin-top:6px}
   function realCard(){
     return S.sells>0?'<section class="card"><h2>Satışlardan kâr/zarar</h2><div class="row"><span class="n">Gerçekleşen<small>Satış fiyatı girilen satışlar</small></span><span class="r"><span class="pill '+(S.real>=0?'up':'down')+'">'+sg(S.real)+'</span></span></div></section>':'';
   }
+  var PAL=['#2f6bd8','#0e8f86','#d98a00','#8b5cf6','#e0414a','#0f9d58','#ec6aa8','#64748b'];
+  var CF=new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1});
   function pfRender(){
-    var items=[],secs={},tcp=0,tv=0,un=0,h='';
+    var items=[],tcp=0,tv=0,un=0,h='',secs={};
     S.h.forEach(function(x){
-      var m=meta(x.a),p=S.p[x.a],has=!!(p&&p.v>0),it=null;
-      items.forEach(function(i){if(i.a===x.a)it=i});
-      if(!it){it={a:x.a,n:m.n,g:m.g,c:0,v:0,has:has};items.push(it)}
-      it.c+=x.qty*x.avg;if(has)it.v+=x.qty*p.v;
+      var m=meta(x.a),p=S.p[x.a],has=!!(p&&p.v>0);
+      items.push({a:x.a,n:m.n,g:m.g,u:m.u,q:x.qty,avg:x.avg,px:has?p.v:0,c:x.qty*x.avg,v:has?x.qty*p.v:0,has:has});
     });
     items.forEach(function(it){
       if(!it.has){un++;return}
       tcp+=it.c;tv+=it.v;it.d=it.v-it.c;it.p=it.c>0?it.d/it.c*100:0;
-      var s=secs[it.g]||(secs[it.g]={c:0,v:0});s.c+=it.c;s.v+=it.v;
+      var s2=secs[it.g]||(secs[it.g]={c:0,v:0});s2.c+=it.c;s2.v+=it.v;
     });
     if(!S.h.length){$('v-pf').innerHTML='<div class="empty">Portföyün boş. Anasayfadan ilk alımını ekle.</div>'+realCard();return}
-    var d=tv-tcp;
-    if(tcp>0){
-      h+='<section class="status '+(d>0?'up':d<0?'down':'')+'"><small>'+(d>0?'Kârdasın':d<0?'Zarardasın':'Başabaşsın')+'</small><div class="big">'+sg(d)+'</div><div>'+pc(d/tcp*100)+' · toplam değer '+tl(tv)+'</div></section>';
-      if(un)h+='<p class="note">'+un+' kalemde güncel fiyat yok, hesaba katılmadı.</p>';
-      h+='<section class="card"><h2>Dağılım</h2><div class="alloc">';
-      SEC.forEach(function(sc){var s=secs[sc[0]];if(s)h+='<i style="width:'+(s.v/tv*100)+'%;background:'+sc[2]+'"></i>'});
-      h+='</div>';
-      SEC.forEach(function(sc){var s=secs[sc[0]];if(!s)return;
-        h+='<div class="row"><span class="sw" style="background:'+sc[2]+'"></span><span class="n">'+sc[1]+'<small>%'+nf.format(s.v/tv*100)+' · maliyet '+tl(s.c)+'</small></span><span class="r">'+tl(s.v)+'<br>'+pill(s.v-s.c,s.c>0?(s.v-s.c)/s.c*100:0)+'</span></div>'});
-      h+='</section><section class="card"><h2>Kalem kalem durum</h2>';
-      items.filter(function(i){return i.has}).sort(function(x,y){return y.p-x.p}).forEach(function(i){
-        h+='<div class="row"><span class="n">'+esc(i.n)+'<small>maliyet '+tl(i.c)+'</small></span><span class="r">'+tl(i.v)+'<br>'+pill(i.d,i.p)+'</span></div>'});
-      items.filter(function(i){return !i.has}).forEach(function(i){
-        h+='<div class="row"><span class="n">'+esc(i.n)+'<small>maliyet '+tl(i.c)+'</small></span><span class="r">Fiyat yok</span></div>'});
-      h+='</section>';
-    }else h+='<div class="empty">Kâr/zarar için güncel fiyat gir. Anasayfada her başlığın yanındaki kutuya yaz ya da “Fiyatları yenile”ye bas.</div>';
-    h+=realCard();$('v-pf').innerHTML=h;
+    if(!(tcp>0)){$('v-pf').innerHTML='<div class="empty">Kâr/zarar için güncel fiyat gir. Anasayfada her başlığın yanındaki kutuya yaz ya da “Fiyatları yenile”ye bas.</div>'+realCard();return}
+    var d=tv-tcp,pr=items.filter(function(i){return i.has}).sort(function(x,y){return y.v-x.v});
+    h+='<section class="status '+(d>0?'up':d<0?'down':'')+'"><small>'+(d>0?'Kârdasın':d<0?'Zarardasın':'Başabaşsın')+'</small><div class="big">'+sg(d)+'</div><div>'+pc(d/tcp*100)+' · toplam değer '+tl(tv)+'</div></section>';
+    if(un)h+='<p class="note">'+un+' kalemde güncel fiyat yok, hesaba katılmadı.</p>';
+
+    var off=25,seg='',leg='';
+    pr.forEach(function(it,i){
+      var sh=it.v/tv*100;it.sh=sh;it.col=PAL[i%PAL.length];
+      seg+='<circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="6" style="stroke:'+it.col+'" stroke-dasharray="'+sh+' '+(100-sh)+'" stroke-dashoffset="'+off+'"/>';
+      off-=sh;
+      leg+='<div class="lg"><span class="sw" style="background:'+it.col+'"></span><span class="n">'+esc(it.n)+'</span><b>%'+nf.format(sh)+'</b></div>';
+    });
+    h+='<section class="card"><h2>Dağılım</h2><div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="Portföy dağılımı"><circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="6" style="stroke:var(--chip)"/>'+seg+'<text x="21" y="20" text-anchor="middle" class="dt1">Toplam</text><text x="21" y="25.2" text-anchor="middle" class="dt2">'+CF.format(tv)+' ₺</text></svg><div class="legend">'+leg+'</div></div></section>';
+
+    h+='<section class="card"><h2>Gruplar</h2>';
+    SEC.forEach(function(sc){var q=secs[sc[0]];if(!q)return;
+      h+='<div class="row"><span class="sw" style="background:'+sc[2]+'"></span><span class="n">'+sc[1]+'<small>%'+nf.format(q.v/tv*100)+' pay</small></span><span class="r">'+tl(q.v)+'<br>'+pill(q.v-q.c,q.c>0?(q.v-q.c)/q.c*100:0)+'</span></div>'});
+    h+='</section>';
+
+    var mx=Math.max.apply(null,pr.map(function(i){return Math.abs(i.p)}).concat([1]));
+    h+='<section class="card"><h2>Getiri karşılaştırması</h2>';
+    pr.slice().sort(function(x,y){return y.p-x.p}).forEach(function(it){
+      h+='<div class="rb"><div class="rt"><span>'+esc(it.n)+'</span><b class="'+(it.p>=0?'up':'down')+'">'+pc(it.p)+'</b></div><div class="dv"><i style="'+(it.p>=0?'left':'right')+':50%;width:'+(Math.abs(it.p)/mx*50)+'%;background:'+(it.p>=0?'var(--up)':'var(--down)')+'"></i></div></div>'});
+    h+='</section>';
+
+    h+='<section class="card"><h2>Kalemler</h2>';
+    pr.concat(items.filter(function(i){return !i.has})).forEach(function(it){
+      h+='<div class="tile"><div class="th"><span class="sw" style="background:'+(it.col||'var(--mute)')+'"></span><b>'+esc(it.n)+'</b><span class="tv">'+(it.has?tl(it.v):'Fiyat yok')+'</span></div>'+
+        '<div class="tm">'+(it.has?pill(it.d,it.p)+' · portföyün %'+nf.format(it.sh):'Güncel fiyat girilmedi')+'</div>'+
+        '<div class="tg"><div><small>Adet</small>'+nq.format(it.q)+' '+it.u+'</div><div><small>Ort. maliyet</small>'+tl(it.avg)+'</div><div><small>Güncel fiyat</small>'+(it.has?tl(it.px):'–')+'</div><div><small>Toplam maliyet</small>'+tl(it.c)+'</div></div></div>'});
+    h+='</section>';
+    $('v-pf').innerHTML=h+realCard();
   }
   function show(v){
     var pf=v==='portfoy';
@@ -239,6 +278,38 @@ details input{margin-top:6px}
     var v=b.getAttribute('data-v');show(v);try{location.hash=v}catch(x){}
   });
   window.addEventListener('hashchange',function(){show(location.hash==='#portfoy'?'portfoy':'anasayfa')});
+
+  var pend=null,AID=/^(gram|ceyrek|yarim|tam|usd|eur|s:[A-Z0-9]{2,8})$/;
+  $('bkExp').addEventListener('click',function(){
+    var o={app:'portfoy',v:2,t:new Date().toISOString(),h:S.h,p:S.p,real:S.real,sells:S.sells,src:S.src};
+    var u=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'})),a=document.createElement('a');
+    a.href=u;a.download='portfoy-yedek-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000);
+    msg('Yedek indirildi. İndirilenler klasöründe.');
+  });
+  $('bkImp').addEventListener('click',function(){$('bkFile').click()});
+  $('bkFile').addEventListener('change',function(){
+    var f=this.files[0],inp=this;if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var o=JSON.parse(r.result);if(!o||!Array.isArray(o.h))throw 0;
+        o.h.forEach(function(x){if(!AID.test(String(x.a))||!(x.qty>0)||!(x.avg>0))throw 0});
+        pend=o;
+        $('bkInfo').textContent=o.h.length+' kalemli yedek'+(o.t?' ('+new Date(o.t).toLocaleDateString('tr-TR')+')':'')+'. Yüklersen şu anki verilerin silinir.';
+        $('bkAsk').hidden=false;
+      }catch(e){pend=null;$('bkAsk').hidden=true;msg('Bu dosya geçerli bir yedek değil.')}
+    };
+    r.readAsText(f);inp.value='';
+  });
+  $('bkNo').addEventListener('click',function(){pend=null;$('bkAsk').hidden=true});
+  $('bkGo').addEventListener('click',function(){
+    if(!pend)return;
+    S.h=pend.h.map(function(x,i){return{id:'r'+i+Date.now().toString(36),a:String(x.a),qty:+x.qty,avg:+x.avg}});
+    S.p={};Object.keys(pend.p||{}).forEach(function(k){var v=pend.p[k];if(AID.test(k)&&v&&v.v>0)S.p[k]={v:+v.v,auto:!!v.auto}});
+    S.real=+pend.real||0;S.sells=+pend.sells||0;
+    pend=null;op=null;$('bkAsk').hidden=true;save();render();msg('Yedek yüklendi.');
+  });
 
   var cat='altin';
   function setCat(c){
