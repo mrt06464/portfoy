@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portföyüm</title>
-<meta name="claude:search" content="Altın (gram, çeyrek, yarım, tam), döviz (dolar, euro) ve BIST hisse alımlarını girip toplam portföy değeri, kâr ve zararı gösteren renkli takip uygulaması. Fiyatlar elle girilir ya da kullanıcının kendi sunucusundan otomatik gelir. Borsa ve yatırım uygulamasına benzer.">
+<meta name="claude:search" content="Altın (gram, çeyrek, yarım, tam), döviz (dolar, euro) ve BIST hisse alımlarını girip toplam portföy değeri, kâr ve zararı gösteren renkli takip uygulaması. Piyasalar sekmesinde seçilen en fazla 10 altın, döviz, Brent petrol ve BIST kalemi canlı, yükseliş/düşüş okuyla izlenir. Fiyatlar elle girilir ya da kullanıcının kendi sunucusundan otomatik gelir. Borsa ve yatırım uygulamasına benzer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <style>
 :root{--bg:#edf1f9;--card:#fff;--ink:#0c1f45;--mute:#5a6a8c;--line:#d9e1f0;--hero:#0f2a63;--up:#0f9d58;--upbg:#dcf5e7;--down:#e0414a;--downbg:#fde3e4;--gold:#c98400;--doviz:#0e8f86;--bist:#2f6bd8;--chip:#e3eaf8;--nav:#0c1f45;
@@ -96,6 +96,19 @@ details input{margin-top:6px}
 .tg div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:14px;font-variant-numeric:tabular-nums}
 .tg small{display:block;color:var(--mute);font-size:12px}
 .bk{display:flex;gap:8px;margin:10px 0}.bk .btn{flex:1;padding:10px}
+.mrow{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mrow:first-child{border-top:0}
+.mrow .n{flex:1;min-width:0}.mrow .n b{display:block;font-size:17px}.mrow .n small{color:var(--mute);font-size:13px}
+.mrow .r{text-align:right}.mrow .r b{display:block;font-size:17px;margin-bottom:2px}
+.chg{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;border-radius:999px;padding:2px 10px}
+.chg i{font-style:normal;font-size:11px}
+.chg.up{background:var(--upbg);color:var(--up)}.chg.down{background:var(--downbg);color:var(--down)}.chg.flat{background:var(--chip);color:var(--mute)}
+.mrm{border:0;background:var(--downbg);color:var(--down);border-radius:50%;width:32px;height:32px;font:700 16px Outfit,system-ui,sans-serif;cursor:pointer;flex:none}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.mk-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}.mk-top h2{flex:1;margin:0;font-size:20px}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;animation:pl 1.6s infinite}
+@keyframes pl{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.live{animation:none}}
 </style>
 </head>
 <body>
@@ -148,10 +161,26 @@ details input{margin-top:6px}
 </details>
 </div>
 <div id="v-pf" hidden></div>
+<div id="v-mk" hidden>
+  <section class="sec">
+    <div class="mk-top"><h2><span class="live" aria-hidden="true"></span>Piyasalar</h2><button class="chipb" id="mkEdit" type="button">Düzenle</button></div>
+    <div id="mkList"></div>
+    <div id="mkEd" class="panel" hidden>
+      <b id="mkCnt"></b>
+      <div class="quick" id="mkQuick"></div>
+      <label>BIST hissesi ekle<input id="mkSym" list="tickers" placeholder="Yazmaya başla: THYAO" autocapitalize="characters" autocomplete="off"></label>
+      <div class="acts"><button class="btn main" id="mkAddSym" type="button">Hisseyi ekle</button></div>
+    </div>
+  </section>
+  <div class="bar"><button class="btn main" id="mkRef" type="button">Şimdi yenile</button></div>
+  <div id="mkMsg" class="note" role="status"></div>
+  <p class="note">Altın: Harem (alış), dolar/euro: Midas ve doviz.com, Brent: doviz.com. Hisse verileri 15 dakika gecikmelidir. Dakikada bir kendiliğinden yenilenir.</p>
+</div>
 </main>
 <nav class="nav" aria-label="Sayfalar"><div>
   <button type="button" data-v="anasayfa" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Anasayfa</button>
   <button type="button" data-v="portfoy"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3z"/><path d="M8 7V4h8v3"/><path d="M3 13h18"/></svg>Portföy</button>
+  <button type="button" data-v="piyasalar"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>Piyasalar</button>
 </div></nav>
 
 <script>
@@ -159,6 +188,9 @@ details input{margin-top:6px}
   var KEY='portfoy:v2',S={h:[],p:{},src:''};
   try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.h)S=o}}catch(e){}
   S.real=S.real||0;S.sells=S.sells||0;
+  var MID=/^(gram|ceyrek|yarim|tam|ata|ons|gumus|usd|eur|brent|s:[A-Z0-9]{2,8})$/,MAXW=10;
+  S.w=(Array.isArray(S.w)?S.w:['gram','usd','eur','brent']).filter(function(x,i,a){return MID.test(String(x))&&a.indexOf(x)===i}).slice(0,MAXW);
+  S.m=S.m||{};
   (function(){var out=[];S.h.forEach(function(h){var avg=h.avg!=null?h.avg:h.buy,e=null;out.forEach(function(o){if(o.a===h.a)e=o});
     if(e){e.avg=(e.qty*e.avg+h.qty*avg)/(e.qty+h.qty);e.qty+=h.qty}else out.push({id:h.id,a:h.a,qty:h.qty,avg:avg})});S.h=out})();
   function find(a){var r=null;S.h.forEach(function(h){if(h.a===a)r=h});return r}
@@ -205,7 +237,7 @@ details input{margin-top:6px}
     var pl=$('pl');
     if(tcp>0){pl.textContent=sg(tv-tcp)+' · '+pc((tv-tcp)/tcp*100);pl.style.color=''}
     else pl.textContent=S.h.length?'Kâr/zarar için güncel fiyat gir':'Henüz varlık yok';
-    pfRender();
+    pfRender();mkRender();
   }
 
   var op=null;
@@ -266,22 +298,25 @@ details input{margin-top:6px}
     h+='</section>';
     $('v-pf').innerHTML=h+realCard();
   }
+  var curV='anasayfa',lastLoad=0;
   function show(v){
-    var pf=v==='portfoy';
-    $('v-home').hidden=pf;$('v-pf').hidden=!pf;
+    curV=v;
+    $('v-home').hidden=v!=='anasayfa';$('v-pf').hidden=v!=='portfoy';$('v-mk').hidden=v!=='piyasalar';
     [].forEach.call(document.querySelectorAll('.nav button'),function(b){
       if(b.getAttribute('data-v')===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
     window.scrollTo(0,0);
+    if(v==='piyasalar'&&Date.now()-lastLoad>60000)load(mmsg);
   }
+  function viewOf(){return location.hash==='#portfoy'?'portfoy':location.hash==='#piyasalar'?'piyasalar':'anasayfa'}
   document.querySelector('.nav').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
     var v=b.getAttribute('data-v');show(v);try{location.hash=v}catch(x){}
   });
-  window.addEventListener('hashchange',function(){show(location.hash==='#portfoy'?'portfoy':'anasayfa')});
+  window.addEventListener('hashchange',function(){show(viewOf())});
 
   var pend=null,AID=/^(gram|ceyrek|yarim|tam|usd|eur|s:[A-Z0-9]{2,8})$/;
   $('bkExp').addEventListener('click',function(){
-    var o={app:'portfoy',v:2,t:new Date().toISOString(),h:S.h,p:S.p,real:S.real,sells:S.sells,src:S.src};
+    var o={app:'portfoy',v:2,t:new Date().toISOString(),h:S.h,p:S.p,real:S.real,sells:S.sells,src:S.src,w:S.w};
     var u=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'})),a=document.createElement('a');
     a.href=u;a.download='portfoy-yedek-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000);
@@ -308,6 +343,7 @@ details input{margin-top:6px}
     S.h=pend.h.map(function(x,i){return{id:'r'+i+Date.now().toString(36),a:String(x.a),qty:+x.qty,avg:+x.avg}});
     S.p={};Object.keys(pend.p||{}).forEach(function(k){var v=pend.p[k];if(AID.test(k)&&v&&v.v>0)S.p[k]={v:+v.v,auto:!!v.auto}});
     S.real=+pend.real||0;S.sells=+pend.sells||0;
+    if(Array.isArray(pend.w))S.w=pend.w.filter(function(x,i,a){return MID.test(String(x))&&a.indexOf(x)===i}).slice(0,MAXW);
     pend=null;op=null;$('bkAsk').hidden=true;save();render();msg('Yedek yüklendi.');
   });
 
@@ -374,21 +410,85 @@ details input{margin-top:6px}
   $('src').value=S.src||'';
   $('src').addEventListener('change',function(){S.src=this.value.trim();save()});
 
-  $('refresh').addEventListener('click',function(){
-    var base=S.src||'/api/fiyat';
-    var syms=S.h.filter(function(h){return h.a.indexOf('s:')===0}).map(function(h){return h.a.slice(2)}).filter(function(s,i,a){return a.indexOf(s)===i}).join(',');
-    var u=base+(base.indexOf('?')<0?'?':'&')+'s='+encodeURIComponent(syms);
-    msg('Fiyatlar alınıyor…');
+  /* ---------- Piyasalar ---------- */
+  var MK={gram:['Gram altın','tl','Altın'],ceyrek:['Çeyrek altın','tl','Altın'],yarim:['Yarım altın','tl','Altın'],tam:['Tam altın','tl','Altın'],ata:['Ata altın','tl','Altın'],ons:['Ons altın','usd','Altın'],gumus:['Gram gümüş','tl','Altın'],usd:['Dolar','tl','Döviz'],eur:['Euro','tl','Döviz'],brent:['Brent petrol','usd','Emtia']};
+  var mkEditing=false;
+  function mname(id){return MK[id]?MK[id][0]:id.slice(2)}
+  function mfmt(id,v){return(MK[id]&&MK[id][1]==='usd')?nf.format(v)+' $':tl(v)}
+  function chgHtml(q){
+    if(!q||q.c==null||!isFinite(q.c))return'<span class="chg flat">–</span>';
+    var c=q.c,up=c>0.004,dn=c<-0.004,t='%'+nf.format(Math.abs(c))+(q.e?'*':'');
+    return'<span class="chg '+(up?'up':dn?'down':'flat')+'" aria-label="'+(up?'yükseldi ':dn?'düştü ':'değişmedi ')+t+'"><i aria-hidden="true">'+(up?'▲':dn?'▼':'●')+'</i>'+t+'</span>';
+  }
+  function mkRender(){
+    var h='';
+    S.w.forEach(function(id){
+      var q=S.m[id],ok=q&&q.v>0;
+      h+='<div class="mrow"><div class="n"><b>'+esc(mname(id))+'</b><small>'+(MK[id]?MK[id][2]:'BIST')+'</small></div>'+
+        '<div class="r"><b>'+(ok?mfmt(id,q.v):'–')+'</b>'+(ok?chgHtml(q):'')+'</div>'+
+        (mkEditing?'<button class="mrm" type="button" data-rm="'+esc(id)+'" aria-label="'+esc(mname(id))+' kalemini kaldır">✕</button>':'')+'</div>';
+    });
+    $('mkList').innerHTML=h||'<div class="empty">Liste boş. “Düzenle”ye basıp kalem ekle.</div>';
+    $('mkEdit').textContent=mkEditing?'Bitti':'Düzenle';
+    $('mkEdit').className='chipb'+(mkEditing?' on':'');
+    $('mkEd').hidden=!mkEditing;
+    if(mkEditing){
+      $('mkCnt').textContent='Listede '+S.w.length+' / '+MAXW+' kalem var';
+      var q='';Object.keys(MK).forEach(function(id){if(S.w.indexOf(id)<0)q+='<button class="chipb" type="button" data-add="'+id+'">+ '+esc(MK[id][0])+'</button>'});
+      $('mkQuick').innerHTML=q||'<span class="hint">Hazır kalemlerin hepsi listede.</span>';
+    }
+  }
+  function mmsg(t){$('mkMsg').textContent=t||''}
+  function addW(id){
+    if(S.w.indexOf(id)>=0){mmsg('Bu kalem zaten listede.');return}
+    if(S.w.length>=MAXW){mmsg('En fazla '+MAXW+' kalem eklenebilir. Önce birini kaldır.');return}
+    S.w.push(id);save();mkRender();mmsg(mname(id)+' eklendi.');load(mmsg);
+  }
+  $('v-mk').addEventListener('click',function(e){
+    var t=e.target.closest('button');if(!t)return;
+    if(t.id==='mkEdit'){mkEditing=!mkEditing;mkRender();return}
+    if(t.id==='mkRef'){load(mmsg);return}
+    if(t.id==='mkAddSym'){
+      var c=$('mkSym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if(c.length<2||c.length>8){mmsg('Hisse kodunu yaz (örn. THYAO).');return}
+      $('mkSym').value='';addW('s:'+c);return;
+    }
+    var rm=t.getAttribute('data-rm');
+    if(rm){S.w=S.w.filter(function(x){return x!==rm});save();mkRender();mmsg('Kaldırıldı.');return}
+    var ad=t.getAttribute('data-add');if(ad)addW(ad);
+  });
+
+  /* ---------- Fiyat çekme (hem portföy hem piyasalar) ---------- */
+  var busy=false;
+  function putM(id,v,c){
+    v=parseFloat(v);if(!(v>0))return;
+    var old=S.m[id],cc=(c!=null&&isFinite(c))?+c:null,est=false;
+    if(cc==null&&old&&old.v>0){
+      var df=(v-old.v)/old.v*100;
+      if(Math.abs(df)>1e-9){cc=df;est=true}else if(old.c!=null){cc=old.c;est=!!old.e}
+    }
+    S.m[id]={v:v,c:cc,e:est};
+  }
+  function load(say){
+    if(busy)return;busy=true;
+    var base=S.src||'/api/fiyat',seen={};
+    S.h.map(function(h){return h.a}).concat(S.w).forEach(function(a){if(a.indexOf('s:')===0)seen[a.slice(2)]=1});
+    var u=base+(base.indexOf('?')<0?'?':'&')+'s='+encodeURIComponent(Object.keys(seen).join(','));
+    say('Fiyatlar alınıyor…');
     fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
-      var n=0;
+      var n=0,ch=d.chg||{};
       function put(k,v){v=parseFloat(v);if(v>0){S.p[k]={v:v,auto:true};n++}}
       ['gram','ceyrek','yarim','tam','usd','eur'].forEach(function(k){if(d[k])put(k,d[k])});
-      if(d.stocks)Object.keys(d.stocks).forEach(function(s){put('s:'+s.toUpperCase(),d.stocks[s])});
-      save();render();
-      msg(n+' fiyat güncellendi, '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+'.'+(d.missing&&d.missing.length?' Bulunamayan: '+d.missing.join(', ')+'.':''));
-    }).catch(function(err){msg('Fiyatlar alınamadı: '+err.message+'. Fiyatları elle girebilirsin.')});
-  });
-  setCat('altin');render();show(location.hash==='#portfoy'?'portfoy':'anasayfa');
+      ['gram','ceyrek','yarim','tam','ata','ons','gumus','usd','eur','brent'].forEach(function(k){if(d[k])putM(k,d[k],ch[k])});
+      if(d.stocks)Object.keys(d.stocks).forEach(function(s){var k='s:'+s.toUpperCase();put(k,d.stocks[s]);putM(k,d.stocks[s],ch[k])});
+      lastLoad=Date.now();save();render();
+      say(n+' fiyat güncellendi, '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+'.'+(d.missing&&d.missing.length?' Bulunamayan: '+d.missing.join(', ')+'.':'')+(S.w.some(function(id){return S.m[id]&&S.m[id].e})?' *: günlük değişim bulunamadı, son yenilemeye göre.':''));
+    }).catch(function(err){say('Fiyatlar alınamadı: '+err.message+'. Sayfayı Vercel’e yüklediğinde ya da “Otomatik fiyat bağlantısı”nı doldurduğunda çalışır.')}).then(function(){busy=false});
+  }
+  $('refresh').addEventListener('click',function(){load(msg)});
+  setInterval(function(){if(curV==='piyasalar'&&!document.hidden)load(mmsg)},60000);
+
+  setCat('altin');render();show(viewOf());
 })();
 </script>
 </body>
